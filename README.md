@@ -2,7 +2,9 @@
 
 방송 마이크에 들어온 키보드 소리를 줄이는 48 kHz 모노·스테레오 플러그인입니다. 개인화한 96대역 GRU와 기본 RNNoise 처리를 로컬 CPU에서 실행합니다. 실행 중 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
-[다운로드 및 설치 가이드](INSTALL.md) · [변경 사항](RELEASE.md) · [엔진 구성](ENGINE.md)
+**[Windows x64 설치 파일](https://github.com/HelloBEATCoin/KEYLESS/releases/download/v0.6.2-win.1/KEYLESS-0.6.2-Windows-x64-Setup.exe)** · [SHA-256 및 릴리스 정보](https://github.com/HelloBEATCoin/KEYLESS/releases/tag/v0.6.2-win.1) · [다운로드 및 설치 가이드](INSTALL.md) · [변경 사항](RELEASE.md) · [엔진 구성](ENGINE.md)
+
+Windows 10/11 x64용 공개 베타입니다. 설치 파일 하나로 VST3와 단독 실행 앱을 설치합니다. 배포용 서명은 없으며 방송 프로그램 연결은 직접 설정합니다.
 
 ![KEYLESS 직통 모니터링 화면](reports/KEYLESS_Direct.png)
 
@@ -36,6 +38,8 @@ Visual Studio 2022의 C++ 데스크톱 개발 도구, C++ Clang 도구(ClangCL)�
 ```powershell
 .\windows.ps1
 ```
+
+설치 파일을 만들려면 Git으로 받은 깨끗한 작업 폴더에서 Inno Setup 6 설치 후 `./windows/package.ps1`을 실행하세요. 컴파일러가 없으면 빌드 스크립트가 Chocolatey로 설치를 시도합니다. 설치 파일은 `dist`에 생성되며 소스는 Git HEAD에서 포함됩니다.
 
 출력 폴더는 `out-msvc/Keyless_artefacts/Release`입니다.
 

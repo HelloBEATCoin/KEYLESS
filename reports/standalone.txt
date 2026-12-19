@@ -1,0 +1,8 @@
+PASS stereo impulse and PDC 1280
+PASS stereo impulse and PDC 1408
+PASS parameter restore
+PASS unsupported sample rate passthrough
+PASS editor 688 x 646
+PASS direct bypass, profile retained, no stale audio, host bypass
+PASS Learn button, 25s, private host state, Forget
+PASS test hit and live transition

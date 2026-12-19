@@ -1,0 +1,75 @@
+name: KEYLESS build and release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish v0.6.2 as a public prerelease after verifying distribution rights
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macOS-arm64
+            root: out-mac
+          - os: windows-2022
+            platform: Windows-x64
+            root: out-msvc
+          - os: ubuntu-24.04
+            platform: Linux-x86_64
+            root: out
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev
+          cmake -S . -B out -DCMAKE_BUILD_TYPE=Release
+          cmake --build out --parallel 2
+          sh tests/native.sh
+          mkdir -p out/check
+          (cd out/check && ../Keyless_artefacts/Release/Standalone/KEYLESS --self-test)
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          bash macos.sh
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./windows.ps1
+      - shell: bash
+        run: |
+          python package.py "${{ matrix.root }}" "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: dist/*.zip
+          if-no-files-found: error
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          test "$(find . -name '*.zip' | wc -l)" = 3
+          sha256sum *.zip > SHA256SUMS
+          gh release create v0.6.2 --target "$GITHUB_SHA" --prerelease --title "KEYLESS 0.6.2 · Direct bypass" --notes-file ../RELEASE.md *.zip SHA256SUMS ../INSTALL.md
+        env:
+          GH_TOKEN: ${{ github.token }}

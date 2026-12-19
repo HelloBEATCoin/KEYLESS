@@ -1,0 +1,7 @@
+Pedalboard 0.9.26
+Low latency manual dry, measured 1280 host cache 0 block sizes PASS
+Low latency delta + wet, 0%, bypass, 44.1 kHz dry, stereo isolation PASS
+Low latency 102s real-source mix Auto offline render 2.309 s, peak 0.7548225522041321 changed 4024442 PASS
+Quality manual dry, measured 1408 host cache 0 block sizes PASS
+Quality delta + wet, 0%, bypass, 44.1 kHz dry, stereo isolation PASS
+Quality 102s real-source mix Auto offline render 2.413 s, peak 0.7548225522041321 changed 4024442 PASS

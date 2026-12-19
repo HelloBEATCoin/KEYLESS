@@ -1,0 +1,2 @@
+PASS adapter API and parameter allow-scope regression checks
+PASS Learn storage API and state source checks

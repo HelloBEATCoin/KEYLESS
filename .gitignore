@@ -1,0 +1,10 @@
+out*/
+vendor/
+*.f32
+*.u8
+*.wav
+.DS_Store
+
+dist/
+__pycache__/
+*.pyc

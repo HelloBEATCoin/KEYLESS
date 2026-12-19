@@ -1,0 +1,10 @@
+mode 0 VST3 reported 1280 measured 1280
+mode 1 VST3 reported 1408 measured 1408
+mode 0 VST3 reported 1280 measured 1280
+bypass=1 live PDC and measured 0
+mode=1 live PDC and measured 0
+bypass=0 live PDC and measured 1408
+amount=0 live PDC and measured 0
+bypass=1 live PDC and measured 0
+amount=1 live PDC and measured 0
+bypass=0 live PDC and measured 1408

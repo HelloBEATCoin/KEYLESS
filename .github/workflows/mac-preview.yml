@@ -54,11 +54,18 @@ jobs:
           name: KEYLESS-0.7.0-Mac
           path: dist/*.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-Editor
+          path: out-mac/check/KEYLESS_UI.png
+          if-no-files-found: error
       - name: Validate installed AU
         run: |
-          dir="$HOME/Library/Audio/Plug-Ins/Components"
-          mkdir -p "$dir"
+          dir="/Library/Audio/Plug-Ins/Components"
+          sudo mkdir -p "$dir"
           ditto -x -k dist/*-AU.zip unpack
-          ditto unpack/KEYLESS.component "$dir/KEYLESS.component"
+          sudo ditto unpack/KEYLESS.component "$dir/KEYLESS.component"
           codesign --verify --strict "$dir/KEYLESS.component"
+          killall AudioComponentRegistrar || true
+          sleep 3
           auval -v aufx Klss Kyls || (sleep 5 && auval -v aufx Klss Kyls)

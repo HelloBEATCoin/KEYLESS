@@ -205,7 +205,8 @@ public:
     for (int j = 0; j < 5; j++)
       g.fillRoundedRectangle(25.f + j * 7, 38.f - heights[j] / 2.f, 4.f,
                              float(heights[j]), 2);
-    label("KEYLESS", 72, 26, 155, 25, white, true);
+    label("KEYLESS", 72, 14, 108, 23, white, true);
+    label("v" JucePlugin_VersionString, 73, 36, 107, 14, mint, true);
     g.setColour(panel);
     g.fillRoundedRectangle(24, 77, 260, 294, 14);
     g.fillRoundedRectangle(300, 77, 364, 294, 14);

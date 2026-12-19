@@ -59,7 +59,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
   Skin skin;
   TextButton ultra{"Ultra Low"}, balanced{"Balanced"}, low{"Classic"}, high{"Quality"}, bypass{"Bypass"},
       delta{"Listen removed"}, test{"Test hit"};
-  TextButton link{"Connect"}, calibrate{"Calibrate"};
+  TextButton link{"Connect"};
   TextButton train{"Learn"},enable{"Use profile"},forget{"Forget"};
   ComboBox source;
   Slider amount, threshold;
@@ -94,7 +94,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
     test.setEnabled(processing);
 
     train.setButtonText(l.running()?"Cancel":l.has?"Relearn":"Learn");
-    train.setEnabled(processing&&p.sync.result!=timing::Sync::Listening);
+    train.setEnabled(processing);
     train.setToggleState(l.running(),dontSendNotification);
     enable.setEnabled(l.has&&!l.running());forget.setEnabled(l.has&&!l.running());
     enable.setToggleState(l.enabled,dontSendNotification);
@@ -102,9 +102,9 @@ class Editor final : public AudioProcessorEditor, private Timer {
     bool connected=p.keys.status.load()==timing::Monitor::Ready;
     delta.setEnabled(processing&&!connected);
     delta.setButtonText(connected?"Monitor locked": "Listen removed");
+    link.setEnabled(p.keys.status!=timing::Monitor::Starting);
     link.setButtonText(connected?"Disconnect":"Connect");
     link.setToggleState(connected,dontSendNotification);
-    calibrate.setEnabled(!l.running()&&connected&&processing&&p.sync.result!=timing::Sync::Listening);
     source.setVisible(!connected);
     threshold.setEnabled(!connected&&source.getSelectedId()==1);
     if (prev != p.events.load()) {
@@ -148,7 +148,7 @@ public:
     d = std::make_unique<B>(p.state, "delta", delta);
     c = std::make_unique<Keyless::Params::ComboBoxAttachment>(p.state, "source",
                                                               source);
-    addAndMakeVisible(link);addAndMakeVisible(calibrate);
+    addAndMakeVisible(link);
     link.onClick=[this]{
       if(p.keys.status==timing::Monitor::Ready){p.keys.disconnect();p.relink=true;}
       else{
@@ -160,7 +160,6 @@ public:
       }
       refresh();
     };
-    calibrate.onClick=[this]{p.sync.request=true;};
     for(auto* button:{&train,&enable,&forget})addAndMakeVisible(*button);
     train.onClick=[this]{p.learner.command=p.learner.running()?learn::Learner::Cancel:learn::Learner::Start;};
     enable.onClick=[this]{p.learner.command=learn::Learner::Toggle;};
@@ -171,15 +170,14 @@ public:
   }
   ~Editor() override {
     if(p.learner.running()||p.learner.command==learn::Learner::Start)p.learner.command=learn::Learner::Cancel;
-    stopTimer();p.keys.disconnect();p.relink=true;
+    stopTimer(); // Keyboard monitor belongs to the processor, not this window.
     setLookAndFeel(nullptr);
   }
   void resized() override {
     train.setBounds(350,509,92,36);
     enable.setBounds(452,509,104,36);
     forget.setBounds(566,509,78,36);
-    link.setBounds(416,410,110,36);
-    calibrate.setBounds(536,410,106,36);
+    link.setBounds(511,410,131,36);
     ultra.setBounds(185,21,90,34);
     balanced.setBounds(280,21,93,34);
     low.setBounds(378,21,81,34);
@@ -242,20 +240,25 @@ public:
     if(connected)label("Keyboard",405,273,114,15,mint,true);
     g.setColour(panel);g.fillRoundedRectangle(24,387,640,84,14);
     label("KEYBOARD SYNC",46,402,151,14,white,true);
-    String badge=connected?"CONNECTED":status==Monitor::Starting?"STARTING":"OFF";
-    label(badge,201,402,170,14,connected?mint:dim,true);
-    String msg="System-wide timing only. No key content.";
+    String badge=status==Monitor::Starting?"STARTING":"OFF";
+    String msg="System-wide timing only. Stays on when the editor closes.";
     if(status==Monitor::Unavailable)msg="Requires macOS or Windows";
     if(status==Monitor::Conflict)msg="Keyboard already registered by another client";
     if(status==Monitor::Failed)msg="Cannot connect. Check input permissions.";
     if(connected){
-      int state=p.sync.result.load();
-      msg="Key + sound required. Calibrate in quiet.";
-      if(state==Sync::Listening)msg="Tap slowly and separately   "+String(p.sync.progress.load())+" / 9";
-      if(state==Sync::Locked)msg="Synced   "+String(p.sync.offsetSamples.load()/48.,2)+" ms   /   Timing only";
-      if(state==Sync::Timeout||state==Sync::Unstable)msg="Retry calibration in a quiet room.";
+      badge="AUTO SYNC";
+      msg="Type normally. Matching key timing to mic attacks.";
+      if(!p.supported) msg="Connected. Set the host to 48 kHz.";
+      else if(p.reported.load()==0) msg="Connected. Disable bypass and raise Reduction.";
+      else if(p.sync.result.load()==Sync::Locked){
+        badge="SYNCED   "+String(p.sync.offsetSamples.load()/48.,2)+" ms";
+        msg="Timing only. Stays connected when the editor closes.";
+      }else if(p.sync.progress.load()>0){
+        msg="Matching taps: "+String(p.sync.progress.load())+"    Keep typing normally.";
+      }
     }
-    label(msg,46,431,357,15,dim);
+    label(badge,201,402,294,14,connected?mint:dim,true);
+    label(msg,46,431,456,15,dim);
     auto& l=p.learner;
     g.setColour(panel);g.fillRoundedRectangle(24,487,640,84,14);
     label("GRU SEPARATION",46,501,174,14,white,true);

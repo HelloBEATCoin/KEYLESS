@@ -15,7 +15,6 @@ struct Replay{
    const int d=p.getLatencySamples();
    MemoryBlock before,after;p.getStateInformation(before);
    if(scenario!=0){
-     p.sync.request=true;
      // Synthetic calibration taps, +12 ms acoustic offset and one outlier.
      for(int i=0;i<144000;i+=128){
        AudioBuffer<float> b(1,128);b.clear();

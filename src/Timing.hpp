@@ -32,79 +32,87 @@ public:
  void disconnect();
  ~Monitor(){disconnect();}
 };
-// Audio thread only. One millisecond energy envelope, no audio clips.
-class Sync{
- std::array<float,128> envelope{};
- std::array<int,9> delays{};
+// Audio-thread only, 48 kHz. Retain 1 ms energy bins and relative offsets,
+// never key identities, a keystroke log, or microphone recordings.
+class Sync {
+ static constexpr int ms=48, past=12, future=64, votes=12;
+ std::array<float,256> envelope{};
+ std::array<int,votes> delays{};
  std::array<bool,4096> scheduled{};
- int64_t pos=0,candidate=-1,previous=-48000,deadline=0;
- float last=0,sum=0;
- int count=0,offset=0;
- bool calibrating=false;
- void score(){
-   int64_t peak=0;
-   float best=0,total=0;
-   for(int64_t b=candidate/48-30;b<=candidate/48+45;b++){
-     float v=envelope[b&127];total+=v;
-     if(v>best){peak=b*48+24;best=v;}
-   }
-   if(best>1e-6f && best*76>total*4) {
-     delays[count++]=int(peak-candidate);progress=count;
-     if(count==9){
-       auto v=delays;std::sort(v.begin(),v.end());
-       int med=v[4],inliers=0;
-       for(int k:v)inliers+=std::abs(k-med)<=192;
-       if(inliers>=7 && med>=-288 && med<=2112){
-         offset=med; offsetSamples=med; result=Locked;
-       }else result=Unstable;
-       calibrating=false;delays.fill(0);
-     }
-   }
+ int64_t pos=0, candidate=-1, previous=-48000, lastPeak=-48000;
+ float last=0, sum=0;
+ int count=0, cursor=0, offset=0, misses=0;
+ bool locked=false;
+ void listen() noexcept {
+   locked=false; misses=count=cursor=offset=0;
+   scheduled.fill(false); delays.fill(0);
+   offsetSamples=0;progress=0;result=Listening;
+ }
+ void score() noexcept {
+   const auto event=candidate;
    candidate=-1;
- }
-public:
- enum Result{Idle,Listening,Locked,Unstable,Timeout};
- std::atomic<int> result{Idle},offsetSamples{0},progress{0};
- std::atomic<bool> request{false};
- void reset(){
-   envelope.fill(0);scheduled.fill(false);delays.fill(0);
-   pos=deadline=0;candidate=-1;previous=-48000;last=sum=0;
-   count=offset=0;calibrating=false;request=false;
-   progress=offsetSamples=0;result=Idle;
- }
- void pause() noexcept {
-   const bool locked=result==Locked;
-   const int saved=offset;
-   reset();
-   if(locked){offset=saved;offsetSamples=saved;result=Locked;}
- }
- void startBlock(int64_t anchor,int64_t stamp) noexcept{
-   if(request.exchange(false)){
-     calibrating=true;count=0;candidate=-1;previous=pos-48000;
-     progress=0;result=Listening;deadline=pos+30*48000;
-     delays.fill(0);scheduled.fill(false);
+   float best=0,total=0;
+   int64_t peak=0;
+   for(auto b=event/ms-past;b<=event/ms+future;++b){
+     float v=envelope[b&255];total+=v;
+     if(v>best){peak=b*ms+ms/2;best=v;}
    }
-   if(!stamp||stamp>anchor+1000000||stamp<anchor-50000000)return;
-   auto event=pos+std::llround(double(stamp-anchor)*.000048);
-   if(calibrating){
-     if(event>=1440 && event-previous>=9600 && candidate<0){candidate=event;previous=event;}
+   // Reject sustained sound and avoid counting one strike twice.
+   if(best<1.e-6f || best*(past+future+1)<total*4 || peak-lastPeak<20*ms){
+     if(locked && ++misses>=6)listen();
      return;
    }
-   // Match the predicted impact against the microphone before applying DSP delay.
-   auto due=event+offset;
+   lastPeak=peak;
+   int delay=int(peak-event);
+   if(locked){
+     if(std::abs(delay-offset)>6*ms){
+       if(++misses<5)return;
+       listen();
+     }else misses=0;
+   }
+   delays[cursor]=delay; cursor=(cursor+1)%votes;
+   count=std::min(votes,count+1);
+   // Find the largest cluster within an 8 ms span; isolated speech
+   // transients and quieter key releases need not agree.
+   auto sorted=delays;
+   std::sort(sorted.begin(),sorted.begin()+count);
+   int start=0, size=0;
+   for(int i=0,j=0;i<count;++i){
+     while(sorted[i]-sorted[j]>8*ms)++j;
+     if(i-j+1>size){start=j;size=i-j+1;}
+   }
+   progress=size;
+   if(size<5 || size*5<count*3)return;
+   int median=sorted[start+size/2];
+   offset=locked ? offset+std::clamp(median-offset,-24,24) : median;
+   locked=true;offsetSamples=offset;result=Locked;
+ }
+public:
+ enum Result{Idle,Listening,Locked};
+ std::atomic<int> result{Idle},offsetSamples{0},progress{0};
+ void reset() noexcept {
+   envelope.fill(0);pos=0;candidate=-1;previous=lastPeak=-48000;
+   last=sum=0;listen();result=Idle;
+ }
+ void pause() noexcept { reset(); }
+ void startBlock(int64_t anchor,int64_t stamp) noexcept {
+   if(result==Idle)result=Listening;
+   if(!stamp || stamp>anchor+1000000 || stamp<anchor-50000000)return;
+   const int64_t event=pos+std::llround(double(stamp-anchor)*.000048);
+   if(event>=past*ms && event-previous>=80*ms && candidate<0){
+     previous=candidate=event;
+   }
+   if(!locked)return;
+   const int64_t due=event+offset;
    if(due<pos-960||due>=pos+4096)return;
    scheduled[std::max<int64_t>(pos,due)&4095]=true;
  }
- bool tick(float x)noexcept{
-   if(calibrating){
-     auto dx=x-last;sum+=dx*dx;
-     if(pos%48==47){
-       envelope[(pos/48)&127]=sum;sum=0;
-       if(candidate>=0&&pos/48>=candidate/48+45)score();
-     }
-     if(calibrating && pos>=deadline){result=Timeout;calibrating=false;delays.fill(0);candidate=-1;}
+ bool tick(float x) noexcept {
+   float dx=x-last;last=x;sum+=dx*dx;
+   if(pos%ms==ms-1){
+     envelope[(pos/ms)&255]=sum;sum=0;
+     if(candidate>=0 && pos/ms>=candidate/ms+future)score();
    }
-   last=x;
    auto &slot=scheduled[pos++&4095];bool fire=slot;slot=false;return fire;
  }
 };

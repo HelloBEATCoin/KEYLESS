@@ -93,7 +93,8 @@ void Keyless::processBlockBypassed(AudioBuffer<float> &b, MidiBuffer &) {
 }
 void Keyless::process(AudioBuffer<float> &b, bool bypassed) {
   const auto ns=timing::now();
-  const bool linked=keys.status.load()==timing::Monitor::Ready && !isNonRealtime();
+  const auto status=keys.status.load();
+  const bool linked=(status==timing::Monitor::Ready || status==timing::Monitor::Starting) && !isNonRealtime();
   processAt(b,bypassed,linked,ns,keys.inbox.take());
 }
 void Keyless::processAt(AudioBuffer<float>& b,bool bypassed,bool linked,int64_t ns,int64_t stamp){
@@ -120,7 +121,6 @@ void Keyless::processAt(AudioBuffer<float>& b,bool bypassed,bool linked,int64_t 
       publishLatency();
     }
     learner.interrupt();
-    sync.request=false;
     fire=false;
     active=desired;
     current=active;

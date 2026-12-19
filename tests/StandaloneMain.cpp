@@ -145,6 +145,28 @@ static int selfTest() {
               p.reported.load() == 1408 && p.getLatencySamples() == 1408,
           "trigger/mode switch");
   std::cout << "PASS test hit and live transition" << std::endl;
+  // Simulate the adapter without reading the machine's keyboard.
+  p.keys.status=timing::Monitor::Ready;
+  p.prepareToPlay(48000,128);
+  const int initial=p.events.load();
+  AudioBuffer<float> block(2,128);
+  for(int i=0;i<480;++i){
+    block.clear();
+    if(i%48==10)p.keys.inbox.pulse(timing::now());
+    if(i%48==14)block.setSample(0,48,.5f);
+    p.processBlock(block,midi);
+    if(i==280){
+      require(p.sync.result==timing::Sync::Locked,"auto lock without calibration");
+      editor.reset();
+      require(p.keys.status==timing::Monitor::Ready,"monitor lost on editor close");
+    }
+  }
+  require(p.events.load()>initial && p.sync.result==timing::Sync::Locked,"closed editor sync");
+  editor.reset(p.createEditor());
+  click("Disconnect");
+  block.clear();p.processBlock(block,midi);
+  require(p.keys.status==timing::Monitor::Off && p.sync.result==timing::Sync::Idle,"disconnect");
+  std::cout<<"PASS automatic lock, editor close, background strikes, reopen and disconnect"<<std::endl;
   return 0;
 }
 int main(int argc, char **argv) {

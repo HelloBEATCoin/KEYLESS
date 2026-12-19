@@ -1,0 +1,49 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows-setup.yml']
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./windows.ps1
+      - run: ./windows/package.ps1
+      - run: ./windows/test.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: dist/*-Setup.exe
+          if-no-files-found: error
+  publish:
+    needs: setup
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release Windows installer 0.6.2.1')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          tag=v0.6.2-win.1
+          file=KEYLESS-0.6.2-Windows-x64-Setup.exe
+          sha256sum "$file" | tee SHA256SUMS
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "KEYLESS 0.6.2 · Windows x64 Setup" --notes-file ../windows/Release.md "$file" SHA256SUMS
+          mkdir verify
+          gh release download "$tag" --dir verify --pattern "$file"
+          (cd verify && sha256sum -c ../SHA256SUMS)

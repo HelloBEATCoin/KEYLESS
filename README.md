@@ -31,7 +31,7 @@ open out-mac/Keyless_artefacts/Release
 
 ### Windows
 
-Visual Studio 2022의 C++ 데스크톱 개발 도구와 CMake를 설치한 뒤 PowerShell에서 실행합니다.
+Visual Studio 2022의 C++ 데스크톱 개발 도구, C++ Clang 도구(ClangCL)와 CMake를 설치한 뒤 PowerShell에서 실행합니다.
 
 ```powershell
 .\windows.ps1

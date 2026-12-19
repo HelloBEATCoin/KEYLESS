@@ -28,6 +28,29 @@ static int selfTest() {
             "impulse routing");
     std::cout << "PASS stereo impulse and PDC " << d << std::endl;
   }
+  for(float speed : {.5f,1.f,0.f}){
+    set("speed",speed);
+    set("delta",1.f);
+    p.prepareToPlay(48000,128);
+    p.keys.status=timing::Monitor::Ready;
+    const int delay=speed==.5f?320:speed==1.f?640:1408;
+    require(p.getLatencySamples()==delay,"sync delay");
+    for(int i=0;i<80;i++){
+      AudioBuffer<float> in(2,128);
+      in.clear();
+      for(int j=0;j<128;j++) in.setSample(0,j,.1f*std::sin(.02f*(128*i+j)));
+      if(i%5==4)p.keys.inbox.pulse(timing::now());
+      p.processBlock(in,midi);
+      for(int j=0;j<128;j++){
+        const int n=i*128+j-delay;
+        require(in.getSample(0,j)==(n<0?0.f:.1f*std::sin(.02f*n)),"idle sync must pass dry");
+      }
+    }
+    require(p.events.load()==0,"unconfirmed events rejected");
+    std::cout<<"PASS sync idle, false pulses and delta guard "<<delay<<std::endl;
+    p.keys.status=timing::Monitor::Off;
+    set("delta",0.f);
+  }
   MemoryBlock saved;
   p.getStateInformation(saved);
   set("mode", 0);

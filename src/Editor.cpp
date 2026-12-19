@@ -57,7 +57,7 @@ struct Skin final : LookAndFeel_V4 {
 class Editor final : public AudioProcessorEditor, private Timer {
   Keyless &p;
   Skin skin;
-  TextButton low{"Low latency"}, high{"Quality"}, bypass{"Bypass"},
+  TextButton ultra{"Ultra Low"}, balanced{"Balanced"}, low{"Classic"}, high{"Quality"}, bypass{"Bypass"},
       delta{"Listen removed"}, test{"Test hit"};
   TextButton link{"Connect"}, calibrate{"Calibrate"};
   TextButton train{"Learn"},enable{"Use profile"},forget{"Forget"};
@@ -69,21 +69,30 @@ class Editor final : public AudioProcessorEditor, private Timer {
   std::unique_ptr<B> b, d;
   std::unique_ptr<Keyless::Params::ComboBoxAttachment> c;
   int prev = 0, flash = 0;
-  void select(float v) {
+  void select(float v, float path=0) {
     auto *param = p.state.getParameter("mode");
+    if(path==0){
     param->beginChangeGesture();
     param->setValueNotifyingHost(v);
     param->endChangeGesture();
+    }
+    auto *speed = p.state.getParameter("speed");
+    speed->beginChangeGesture();
+    speed->setValueNotifyingHost(path);
+    speed->endChangeGesture();
     refresh();
   }
   void refresh() {
     bool q = p.state.getRawParameterValue("mode")->load() > .5;
-    low.setToggleState(!q, dontSendNotification);
-    high.setToggleState(q, dontSendNotification);
+    const int path=int(p.state.getRawParameterValue("speed")->load());
+    ultra.setToggleState(path==1,dontSendNotification);
+    balanced.setToggleState(path==2,dontSendNotification);
+    low.setToggleState(path==0&&!q, dontSendNotification);
+    high.setToggleState(path==0&&q, dontSendNotification);
     auto& l=p.learner;
     const bool processing=p.supported && p.reported.load()>0;
     test.setEnabled(processing);
-    delta.setEnabled(processing);
+
     train.setButtonText(l.running()?"Cancel":l.has?"Relearn":"Learn");
     train.setEnabled(processing&&p.sync.result!=timing::Sync::Listening);
     train.setToggleState(l.running(),dontSendNotification);
@@ -91,6 +100,8 @@ class Editor final : public AudioProcessorEditor, private Timer {
     enable.setToggleState(l.enabled,dontSendNotification);
     enable.setButtonText(l.enabled?"Profile on":"Profile off");
     bool connected=p.keys.status.load()==timing::Monitor::Ready;
+    delta.setEnabled(processing&&!connected);
+    delta.setButtonText(connected?"Monitor locked": "Listen removed");
     link.setButtonText(connected?"Disconnect":"Connect");
     link.setToggleState(connected,dontSendNotification);
     calibrate.setEnabled(!l.running()&&connected&&processing&&p.sync.result!=timing::Sync::Listening);
@@ -110,7 +121,7 @@ public:
   explicit Editor(Keyless &processor)
       : AudioProcessorEditor(processor), p(processor) {
     setLookAndFeel(&skin);
-    for (auto *btn : {&low, &high, &bypass, &test, &delta})
+    for (auto *btn : {&ultra, &balanced, &low, &high, &bypass, &test, &delta})
       addAndMakeVisible(*btn);
     for (auto *s : {&amount, &threshold}) {
       addAndMakeVisible(*s);
@@ -124,6 +135,8 @@ public:
     threshold.setSliderStyle(Slider::LinearHorizontal);
     addAndMakeVisible(source);
     source.addItemList({"Auto", "Manual", "Always"}, 1);
+    ultra.onClick=[this]{select(0,.5f);};
+    balanced.onClick=[this]{select(0,1);};
     low.onClick = [this] { select(0); };
     high.onClick = [this] { select(1); };
     bypass.setClickingTogglesState(true);
@@ -138,7 +151,13 @@ public:
     addAndMakeVisible(link);addAndMakeVisible(calibrate);
     link.onClick=[this]{
       if(p.keys.status==timing::Monitor::Ready){p.keys.disconnect();p.relink=true;}
-      else{p.relink=true;p.keys.connect();}
+      else{
+        auto *monitor=p.state.getParameter("delta");
+        monitor->beginChangeGesture();
+        monitor->setValueNotifyingHost(0);
+        monitor->endChangeGesture();
+        p.relink=true;p.keys.connect();
+      }
       refresh();
     };
     calibrate.onClick=[this]{p.sync.request=true;};
@@ -161,8 +180,10 @@ public:
     forget.setBounds(566,509,78,36);
     link.setBounds(416,410,110,36);
     calibrate.setBounds(536,410,106,36);
-    low.setBounds(298, 21, 124, 34);
-    high.setBounds(429, 21, 104, 34);
+    ultra.setBounds(185,21,90,34);
+    balanced.setBounds(280,21,93,34);
+    low.setBounds(378,21,81,34);
+    high.setBounds(464,21,82,34);
     bypass.setBounds(563, 21, 101, 34);
     amount.setBounds(53, 94, 202, 202);
     delta.setBounds(57, 292, 194, 36);
@@ -228,7 +249,7 @@ public:
     if(status==Monitor::Failed)msg="Cannot connect. Check input permissions.";
     if(connected){
       int state=p.sync.result.load();
-      msg="Overrides trigger. Tap Calibrate in a quiet room.";
+      msg="Key + sound required. Calibrate in quiet.";
       if(state==Sync::Listening)msg="Tap slowly and separately   "+String(p.sync.progress.load())+" / 9";
       if(state==Sync::Locked)msg="Synced   "+String(p.sync.offsetSamples.load()/48.,2)+" ms   /   Timing only";
       if(state==Sync::Timeout||state==Sync::Unstable)msg="Retry calibration in a quiet room.";
@@ -238,7 +259,7 @@ public:
     g.setColour(panel);g.fillRoundedRectangle(24,487,640,84,14);
     label("GRU SEPARATION",46,501,174,14,white,true);
     label(l.running()?String(l.progress.load()/48000.f,1)+" / 25 s":l.has?String(l.levels.load())+(l.levels.load()==1?" LEVEL":" LEVELS"):"25 SEC",216,501,124,14,mint,true);
-    String note=l.running()?"Soft, normal, hard. No speech.":l.status==learn::Learner::Retry?"Too few clean hits. Retry.":l.has?"Personal AI mask. Memory only.":"Learn soft, normal and hard taps.";
+    String note=l.running()?"Soft, normal, hard. No speech.":l.status==learn::Learner::Retry?"Too few clean hits. Retry.":l.has?"Personal profile. Memory only.":"Learn soft, normal and hard taps.";
     label(note,46,529,302,15,dim);
     if(l.running()){
       g.setColour(rail);g.fillRoundedRectangle(46,555,592,4,2);

@@ -90,8 +90,8 @@ public:
      if(event>=1440 && event-previous>=9600 && candidate<0){candidate=event;previous=event;}
      return;
    }
-   // Existing phase 04-B DSP maps a pulse to input sample (arrival - 384).
-   auto due=event+offset+384-96;
+   // Match the predicted impact against the microphone before applying DSP delay.
+   auto due=event+offset;
    if(due<pos-960||due>=pos+4096)return;
    scheduled[std::max<int64_t>(pos,due)&4095]=true;
  }

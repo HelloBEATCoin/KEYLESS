@@ -1,0 +1,39 @@
+name: KEYLESS 0.7 validation
+on:
+  push:
+    branches: [preview/0.7]
+permissions:
+  contents: read
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 2
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev
+          cmake -S . -B out -DCMAKE_BUILD_TYPE=Release
+          cmake --build out --parallel 2
+          sh tests/native.sh
+          mkdir -p out/check
+          (cd out/check && ../Keyless_artefacts/Release/Standalone/KEYLESS --self-test)
+          python3 tests/privacy.py
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./windows.ps1
+      - run: ./windows/package.ps1
+      - run: ./windows/test.ps1
+      - run: Get-FileHash dist/*-Setup.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KEYLESS-0.7.0-Windows-x64-Preview
+          path: dist/*-Setup.exe
+          if-no-files-found: error

@@ -1,4 +1,5 @@
 #pragma once
+#include "Live.hpp"
 #include "Bridge.hpp"
 #include "Timing.hpp"
 #include "Learn.hpp"
@@ -45,11 +46,14 @@ private:
   friend struct Replay;
   bool previouslyLinked=false, direct=false;
   void processAt(juce::AudioBuffer<float>&,bool,bool,int64_t,int64_t);
-  std::unique_ptr<Core> paths[2][2];
+  std::unique_ptr<Core> paths[2][4];
+  Coincidence coincidence;
+  int target=0, legacyDelay=-1, liveDelay=-1, syncWindow=0;
+  int selected() const;
   int active = 0, transition = -1, clockIndex = 0, hold = 0, autoDelay = -1;
   float last = 0, average = 0, mix = 1, listen = 0;
   float dry[2][4096]{};
-  std::atomic<float> *mode, *amount, *source, *threshold, *delta, *bypass;
+  std::atomic<float> *speed, *mode, *amount, *source, *threshold, *delta, *bypass;
   void process(juce::AudioBuffer<float> &, bool);
   void publishLatency();
 };

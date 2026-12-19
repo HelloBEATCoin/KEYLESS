@@ -3,8 +3,8 @@
 [Setup]
 AppId=KEYLESS.Audio.Win64
 AppName=KEYLESS
-AppVersion=0.6.2
-VersionInfoVersion=0.6.2.1
+AppVersion=0.7.0
+VersionInfoVersion=0.7.0.1
 AppPublisher=HelloBEATCoin
 AppPublisherURL=https://github.com/HelloBEATCoin/KEYLESS
 DefaultDirName={autopf}\KEYLESS
@@ -18,7 +18,7 @@ PrivilegesRequired=admin
 WizardStyle=modern
 DisableWelcomePage=no
 OutputDir=..\dist
-OutputBaseFilename=KEYLESS-0.6.2-Windows-x64-Setup
+OutputBaseFilename=KEYLESS-0.7.0-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\KEYLESS.exe

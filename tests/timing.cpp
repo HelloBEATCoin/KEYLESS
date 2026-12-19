@@ -37,6 +37,6 @@ int main(){
  Sync sync;sync.startBlock(ns(0),ns(-3000));
  for(int i=0;i<2000;i++){CHECK(!sync.tick(0));}
  sync.startBlock(ns(2000),ns(1952));
- for(int i=0;i<1200;i++){CHECK(sync.tick(0)==(i==240));}
+ for(int i=0;i<1200;i++){CHECK(sync.tick(0)==(i==0));}
  std::cout<<"PASS 20 calibration cases (64/128/257/512 blocks; -4/0/7/25/40 ms, <=0.5 ms error)\nPASS unstable, silence timeout, one outlier, stale event, one-shot, reset\n";
 }

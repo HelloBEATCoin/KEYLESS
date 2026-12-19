@@ -112,6 +112,11 @@ int main(int argc, char **argv) {
   route("bypass",1,0);
   route("amount",1,0);
   route("bypass",0,1408);
+  for (double speed : {.5,1.,0.}) {
+    route("bypass",1,0);
+    route("speed",speed,0);
+    route("bypass",0,speed==.5?320:speed==1?640:1408);
+  }
   p->setProcessing(false);
   c->setActive(false);
   p->release();

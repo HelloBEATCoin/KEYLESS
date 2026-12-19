@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable GitHub runner required' }
-$setup = (Resolve-Path 'dist/KEYLESS-0.6.2-Windows-x64-Setup.exe').Path
+$setup = (Resolve-Path 'dist/KEYLESS-0.7.0-Windows-x64-Setup.exe').Path
 $app = "$env:ProgramFiles\KEYLESS"
 $vst = "$env:CommonProgramFiles\VST3\KEYLESS.vst3"
 $link = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\KEYLESS\KEYLESS.lnk"

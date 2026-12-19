@@ -20,11 +20,28 @@ jobs:
           mkdir -p dist stage
           root=out-mac/Keyless_artefacts/Release
           for bundle in "$root"/{AU/KEYLESS.component,VST3/KEYLESS.vst3,Standalone/KEYLESS.app}; do
-            lipo -verify_arch arm64 "$bundle/Contents/MacOS/KEYLESS"
+            lipo "$bundle/Contents/MacOS/KEYLESS" -verify_arch arm64
             test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")" = 0.7.0
           done
           ditto "$root/AU/KEYLESS.component" stage/KEYLESS.component
-          cp LICENSE PREVIEW.md stage/
+          cp LICENSE stage/
+          cat > stage/macOS-install.md <<'DOC'
+          # KEYLESS 0.7.0 Preview · macOS Apple Silicon
+          
+          ## 설치
+          
+          1. 호스트를 종료하고 기존 KEYLESS 플러그인과 프리셋을 백업하세요. 이전 버전과 플러그인 ID가 같습니다.
+          2. Finder에서 Shift + Command + G를 누르고 아래 경로를 엽니다. 사용할 형식만 복사하세요.
+             - KEYLESS.component → ~/Library/Audio/Plug-Ins/Components/
+             - KEYLESS.vst3 → ~/Library/Audio/Plug-Ins/VST3/ (Full)
+             - KEYLESS.app → /Applications/ (Full)
+          3. 호스트를 Apple Silicon 기본 모드로 실행하고 해당 형식을 다시 검색하세요. Live에서는 Audio Units v2를 켭니다.
+          4. 이 개발 빌드는 임시 서명만 적용했고 Apple 공증을 받지 않았습니다. 차단되면 보안 설정을 해제하지 마세요. Source.zip을 풀고 README.md의 macOS 빌드 절차를 참고하세요.
+          5. 이전 버전으로 복구하려면 호스트를 종료한 뒤 백업한 번들로 교체하세요.
+          
+          ## 48 kHz 테스트
+          DOC
+          sed -n '5,20p' PREVIEW.md >> stage/macOS-install.md
           cp -R licenses stage/
           git archive --format=zip -o stage/Source.zip HEAD
           ditto -c -k stage dist/KEYLESS-0.7.0-macOS-arm64-AU.zip

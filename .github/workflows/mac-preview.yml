@@ -1,0 +1,47 @@
+name: KEYLESS Mac preview
+on:
+  push:
+    branches: [preview/0.7]
+    paths: ['.github/workflows/mac-preview.yml', 'macos.sh', 'src/**', 'CMakeLists.txt']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify Apple Silicon bundles
+        run: |
+          test "$(uname -m)" = arm64
+          bash macos.sh
+          mkdir -p dist stage
+          root=out-mac/Keyless_artefacts/Release
+          for bundle in "$root"/{AU/KEYLESS.component,VST3/KEYLESS.vst3,Standalone/KEYLESS.app}; do
+            lipo -verify_arch arm64 "$bundle/Contents/MacOS/KEYLESS"
+            test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")" = 0.7.0
+          done
+          ditto "$root/AU/KEYLESS.component" stage/KEYLESS.component
+          cp LICENSE PREVIEW.md stage/
+          cp -R licenses stage/
+          git archive --format=zip -o stage/Source.zip HEAD
+          ditto -c -k stage dist/KEYLESS-0.7.0-macOS-arm64-AU.zip
+          ditto "$root/VST3/KEYLESS.vst3" stage/KEYLESS.vst3
+          ditto "$root/Standalone/KEYLESS.app" stage/KEYLESS.app
+          ditto -c -k stage dist/KEYLESS-0.7.0-macOS-arm64-Full.zip
+          shasum -a 256 dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KEYLESS-0.7.0-Mac
+          path: dist/*.zip
+          if-no-files-found: error
+      - name: Validate installed AU
+        run: |
+          dir="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$dir"
+          ditto -x -k dist/*-AU.zip unpack
+          ditto unpack/KEYLESS.component "$dir/KEYLESS.component"
+          codesign --verify --strict "$dir/KEYLESS.component"
+          auval -v aufx Klss Kyls || (sleep 5 && auval -v aufx Klss Kyls)

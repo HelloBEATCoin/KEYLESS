@@ -20,6 +20,10 @@ foreach ($phase in 'install','repair') {
   if ((Get-FileHash "$root/VST3/KEYLESS.vst3/Contents/x86_64-win/KEYLESS.vst3").Hash -ne (Get-FileHash "$vst/Contents/x86_64-win/KEYLESS.vst3").Hash) { throw 'VST mismatch' }
   Write-Host "PASS $phase and binary hashes"
 }
+if (Test-Path 'out-msvc/Release/keyless_host.exe') {
+  & ./out-msvc/Release/keyless_host.exe "$vst\Contents\x86_64-win\KEYLESS.vst3"
+  if ($LASTEXITCODE) { throw 'Installed VST3 failed native latency test' }
+}
 RunSetup "$app\unins000.exe"
 foreach ($path in @("$app\KEYLESS.exe","$vst\Contents\x86_64-win\KEYLESS.vst3",$link)) {
   if (Test-Path $path) { throw "Still present $path" }

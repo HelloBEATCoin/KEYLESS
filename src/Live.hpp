@@ -26,7 +26,7 @@ class Live final : public Core {
   kl::ShortMask fft;
   const learn::Model* model=nullptr;
   float dry[R]{}, subtract[R]{};
-  learn::Spectrum history{}, prior{};
+  learn::Spectrum history{}, older{}, prior{}, memory[8]{};
   int64_t t=0, onset=-100000;
   void frame(int64_t start) noexcept {
     const auto age=start+N/2-onset;
@@ -38,12 +38,14 @@ class Live final : public Core {
     for(int k=0;k<=N/2;++k){
       const float p=std::norm(z[k]);
       // Freeze the pre-impact spectrum to protect sustained partials.
-      if(age < -128 || age >= 1200)
+      if(age < -192 || age >= 2112)
         history[k]+=(p-history[k])*(p>history[k]?.22f:.06f);
-      excess[k]=std::sqrt(std::max(0.f,p-1.3f*prior[k]));
+      excess[k]=std::sqrt(std::max(0.f,p-.45f*prior[k]));
       energy+=excess[k]*excess[k];
     }
-    if(age < -128 || age>=1200 || energy<1.e-10f) return;
+    auto &slot=memory[(t/H)%8];
+    older=slot;slot=history;
+    if(age < -192 || age>=2112 || energy<1.e-10f) return;
     const learn::Spectrum *shape=nullptr;
     float confidence=.80f;
     if(model && model->count){
@@ -54,10 +56,10 @@ class Live final : public Core {
         for(int k=0;k<=N/2;k++) dot+=s[k]*excess[k];
         if(dot>best){best=dot;shape=&s;}
       }
-      confidence=std::clamp((best/std::sqrt(energy)-.27f)*2.8f,0.f,1.f);
+      confidence=std::clamp((best/std::sqrt(energy)-.17f)*3.8f,0.f,1.f);
       if(!shape || confidence==0) return;
     }
-    float strength=confidence*std::clamp(float(1200-age)/864.f,0.f,1.f);
+    float strength=confidence*std::clamp(float(2112-age)/960.f,0.f,1.f);
     // Balanced has enough preview to distinguish a hit from a sustained
     // consonant. Leave bins that remain strong 320 samples later alone.
     kl::Z future[N];
@@ -67,10 +69,10 @@ class Live final : public Core {
     }
     for(int k=0;k<=N/2;k++){
       float p=std::norm(z[k])+1.e-12f;
-      float novelty=std::clamp(1.f-1.7f*prior[k]/p,0.f,1.f);
-      if(latency==640) novelty*=std::clamp(1.15f-.72f*std::norm(future[k])/p,.12f,1.f);
-      float match=shape?std::min(1.f,2.f*(*shape)[k]*std::sqrt(energy/p)):1.f;
-      float protect=std::min(1.f,.16f*k);
+      float novelty=std::clamp(1.f-.48f*prior[k]/p,0.f,1.f);
+      if(latency==640) novelty*=std::clamp(1.2f-.46f*std::norm(future[k])/p,.12f,1.f);
+      float match=shape?std::min(1.f,5.f*(*shape)[k]*std::sqrt(energy/p)):1.f;
+      float protect=std::min(1.f,.58f*k);
       z[k]=std::conj(z[k])*(.94f*strength*novelty*match*protect);
       if(k&&k<N/2) z[N-k]=std::conj(z[k]);
     }
@@ -84,12 +86,12 @@ public:
   void useProfile(const learn::Model* p)override{model=p;}
   void clear()noexcept override{
     std::fill_n(dry,R,0.f);std::fill_n(subtract,R,0.f);
-    history={};prior={};t=0;onset=-100000;model=nullptr;
+    history={};older={};for(auto &m:memory)m={};prior={};t=0;onset=-100000;model=nullptr;
   }
   void process(const float* x,const unsigned char* event,float* y,int n)noexcept override{
     for(int i=0;i<n;i++,t++){
       dry[t&(R-1)]=x[i];
-      if(event[i]){onset=t-160;prior=history;}
+      if(event[i]){onset=t-32;prior=older;}
       if((t+1)%H==0) frame(t+1-latency);
       int idx=(t+R-latency)&(R-1);
       y[i]=dry[idx]-subtract[idx];

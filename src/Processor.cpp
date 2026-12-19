@@ -166,7 +166,7 @@ void Keyless::processAt(AudioBuffer<float>& b,bool bypassed,bool linked,int64_t 
     const bool training=learner.running();
     if(training)n=std::min(n,learn::Learner::duration-learner.progress.load());
     unsigned char triggers[128]{}, quick[128]{};
-    bool permit[128]{};
+    float permit[128]{};
     float audio[2][128], wet[2][2][128];
     for (int i = 0; i < n; i++) {
       float most = 0;
@@ -197,13 +197,13 @@ void Keyless::processAt(AudioBuffer<float>& b,bool bypassed,bool linked,int64_t 
       if (i == 0 && fire.exchange(false))
         hit = true;
       if (hit) {
-        liveDelay=160; legacyDelay=384;
+        liveDelay=32; legacyDelay=384;
         syncWindow=2880;
         ++events;
       }
       if(liveDelay>=0 && liveDelay--==0) quick[i]=1;
       if(legacyDelay>=0 && legacyDelay--==0) triggers[i]=1;
-      permit[i]=!linked || syncWindow>0;
+      permit[i]=linked ? std::min(1.f,syncWindow/192.f) : 1.f;
       if(syncWindow>0) --syncWindow;
       peaks[0] = std::max(peaks[0], std::abs(most));
     }
@@ -232,7 +232,7 @@ void Keyless::processAt(AudioBuffer<float>& b,bool bypassed,bool linked,int64_t 
           original += w * (tap(target) - original);
           filtered += w * (wet[c][1][i] - filtered);
         }
-        float removed = permit[i] ? mix * (original - filtered) : 0.f;
+        float removed = permit[i] * mix * (original - filtered);
         float out =
             training ? original
                      : (1 - listen) * (original - removed) + listen * removed;

@@ -2,7 +2,13 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include <cmath>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <iostream>
 #include <stdexcept>
 using namespace Steinberg;
@@ -42,10 +48,20 @@ struct Change : IParameterChanges, IParamValueQueue {
 };
 int main(int argc, char **argv) {
   CHECK(argc == 2);
+#ifdef _WIN32
+  auto lib = LoadLibraryA(argv[1]);
+  CHECK(lib);
+  auto init = reinterpret_cast<bool(*)()>(GetProcAddress(lib,"InitDll"));
+  auto get = reinterpret_cast<IPluginFactory*(*)()>(GetProcAddress(lib,"GetPluginFactory"));
+  CHECK(init && get && init());
+  auto factory = get();
+#else
   auto lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
   CHECK(lib);
   CHECK(((bool (*)(void *))dlsym(lib, "ModuleEntry"))(lib));
   auto factory = ((IPluginFactory * (*)()) dlsym(lib, "GetPluginFactory"))();
+  #endif
+  CHECK(factory);
   PClassInfo info{};
   CHECK(factory->getClassInfo(0, &info) == kResultOk);
   IComponent *c = nullptr;
@@ -123,6 +139,12 @@ int main(int argc, char **argv) {
   c->terminate();
   c->release();
   factory->release();
+#ifdef _WIN32
+  auto finish = reinterpret_cast<bool(*)()>(GetProcAddress(lib,"ExitDll"));
+  CHECK(finish && finish());
+  FreeLibrary(lib);
+#else
   ((bool (*)())dlsym(lib, "ModuleExit"))();
   dlclose(lib);
+#endif
 }

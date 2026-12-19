@@ -1,0 +1,30 @@
+name: KEYLESS Mac AU validation
+on:
+  push:
+    branches: [preview/0.7]
+    paths: ['.github/workflows/validate-mac-07.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50460561534
+          name: KEYLESS-0.7.0-Mac
+      - name: Install verified AU preview on clean runner
+        run: |
+          echo '07d986a8c85f93640fb4bbc9f32726f47de9252dbdc96e414f08fa9e838061e2  KEYLESS-0.7.0-macOS-arm64-AU.zip' | shasum -a 256 -c -
+          ditto -x -k KEYLESS-0.7.0-macOS-arm64-AU.zip unpack
+          dir=/Library/Audio/Plug-Ins/Components
+          sudo mkdir -p "$dir"
+          sudo ditto unpack/KEYLESS.component "$dir/KEYLESS.component"
+          codesign --verify --strict "$dir/KEYLESS.component"
+          plutil -p "$dir/KEYLESS.component/Contents/Info.plist"
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -a | grep -i keyless || true
+          auval -v aufx Klss Kyls || (sleep 5 && auval -v aufx Klss Kyls)
